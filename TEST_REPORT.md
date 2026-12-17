@@ -15,7 +15,7 @@ Four QA17 submissions through the customer form reached Complete without manual 
 |970f9fee|Telugu|Positive|Delivery|
 |bbbe9a4d|English|Positive|Delivery|
 
-The payment complaint produced a High draft with the matching reference. The tester used the manager controls to approve, mark implemented and verify a synthetic Inconclusive outcome. No payment fix was deployed. Both complaint and outcome showed synced. Recall returned the matching feedback document. Reflection in a fresh browser session identified the inconclusive assessment and lack of measured impact. This demonstrates retrieval, not a measured improvement from learning. Two fresh AppTest Python processes (7460 and 21240) reopened the verified ticket and both sync flags. An independent human reviewer and a full server stop/start were not verified.
+The payment complaint produced a High draft with the matching reference. The tester used the manager controls to approve, mark implemented and verify a synthetic Inconclusive outcome. No payment fix was deployed. Both complaint and outcome showed synced. Recall returned the matching feedback document. Reflection in a fresh browser session identified the inconclusive assessment and lack of measured impact. This demonstrates retrieval, not a measured improvement from learning. Two fresh AppTest Python processes (7460 and 21240) reopened the verified ticket and both sync flags. The tester exercised the approval controls. No independent human review was performed.
 
 ## Paired evaluation
 
@@ -50,3 +50,16 @@ The running demo bank included synthetic history and QA17 records. Results are o
 ## Regression checks
 
 Nine tests passed with the project virtual environment using `python -m unittest discover -s tests`. Local checks include invalid forms and imports, duplicate IDs, workflow ordering, retry scheduling, persistence after reopening SQLite, citation rejection and correction. Controlled failures use test doubles and do not count as provider successes. No credentials or database are included.
+
+## Restart retest | 17 December 2026
+
+**PASS for 2/2 controlled startup cycles** using the same project, virtual environment and configured SQLite store. The shell could bind alternate loopback ports 18501 and 18502. The original 8501/8502 instances were left running.
+
+|Cycle|Dashboard PID|Customer PID|Worker PID|Result|
+|---|---|---|---|---|
+|Before stop|26972|13508|27024|Pass|
+|After restart|32320|32144|10924|Pass|
+
+The test terminated all three controlled processes and waited for their exit before relaunch. Both HTTP health endpoints returned OK on each cycle. Streamlit WebSocket requests rendered the customer form and Action center with QA17 and Verified visible in the response. The worker remained alive through each check. SQLite retained both synced QA17 records and all 40 successful mode results.
+
+The restart test verifies local persistence. The cloud reflection check ran separately in a new browser session. This does not establish fresh cloud access from the isolated restarted processes or a restart of the original deployment. The synthetic outcome does not demonstrate a production payment fix.
