@@ -1,0 +1,7 @@
+streamlit>=1.52,<2
+plotly>=5,<8
+pandas>=2,<4
+pydantic>=2,<3
+python-dotenv>=1,<2
+hindsight-client
+groq>=0.20,<2
