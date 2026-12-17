@@ -1,5 +1,6 @@
 import json
 import os
+import time
 from collections import Counter
 from datetime import date
 from typing import get_args
@@ -345,6 +346,39 @@ def releases(rows):
 
 def evaluation():
     st.caption("Both runs use the same Groq model, input, prompt and output schema. Memory ON adds Hindsight recall.")
+    with st.expander("Full evaluation · 20 scenarios"):
+        st.caption("Uses live API quota. Keep this page open. Each completed mode is saved locally.")
+        previous = store.rows("benchmark")
+        latest = max((r["run"] for r in previous), default="")
+        saved_rows = [r for r in previous if r["run"] == latest]
+        start = st.button("Run all 20 scenarios")
+        resume = saved_rows and st.button("Retry missing or failed modes")
+        if start or resume:
+            if start:
+                latest = str(time.time_ns())
+                saved_rows = []
+            done = {r["id"] for r in saved_rows if "error" not in r}
+            progress = st.empty()
+            for number, (category, text) in enumerate(demo.SCENARIOS, 1):
+                query = f"For this new {category} report, what should we investigate first? {text}"
+                records = [{"id": f"held-out-{number:02}", "text": text, "category": category}]
+                for mode, client in (("OFF", None), ("ON", memory)):
+                    key = f"{latest}-{number:02}-{mode}"
+                    if key in done:
+                        continue
+                    progress.info(f"Scenario {number} of 20 · Memory {mode}")
+                    row = {"id": key, "run": latest, "scenario": number, "mode": mode}
+                    try:
+                        row.update(demo.scenario_metrics(category, *recommend(query, records, client)))
+                    except ServiceError as exc:
+                        row["error"] = str(exc)
+                    with store.connect() as db:
+                        db.execute("INSERT OR REPLACE INTO records VALUES (?, ?, ?, ?)",
+                                   (store.bank, "benchmark", key, json.dumps(row)))
+            st.rerun()
+        if saved_rows:
+            st.write(f"{sum('error' not in r for r in saved_rows)} of 40 modes completed successfully")
+            st.dataframe(pd.DataFrame(saved_rows).drop(columns=["id", "run"]), hide_index=True)
     scenario = st.selectbox("Held-out scenario", list(range(len(demo.SCENARIOS))),
                             format_func=lambda index: demo.SCENARIOS[index][1])
     if st.button("Run paired evaluation"):
@@ -356,7 +390,7 @@ def evaluation():
         enabled = recommend(query, records, memory)
         store.record_recall(query, enabled[1])
         st.session_state["evaluation"] = scenario, baseline, enabled
-    if saved := st.session_state.get("evaluation"):
+    if (saved := st.session_state.get("evaluation")) and saved[0] == scenario:
         index, baseline, enabled = saved
         category, text = demo.SCENARIOS[index]
         st.write(text)
@@ -384,6 +418,8 @@ def live_inbox():
     st.dataframe([{
         "Reference": item["id"], "Status": item["status"], "Rating": item["rating"],
         "Feedback": item["text"], "Category": item.get("analysis", {}).get("category", ""),
+        "Sentiment": item.get("analysis", {}).get("sentiment", ""),
+        "Language": item.get("analysis", {}).get("language", ""),
         "Details": item.get("error", ""),
     } for item in sorted(incoming, key=lambda row: row.get("retry", 0), reverse=True)],
         hide_index=True)

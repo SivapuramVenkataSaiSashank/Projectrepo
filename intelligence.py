@@ -164,20 +164,27 @@ def recommend(question, feedback, memory=None, recall_query=None):
     current = [{key: row[key] for key in ("id", "text", "date", "category", "version") if key in row}
                for row in feedback[:24]]
     evidence = memory.recall(recall_query or question) if memory is not None else []
-    result = structured(
-        Recommendation,
-        "Recommend a practical verification step. Keep hypotheses separate from observed evidence. "
-        "Use applicable successful outcomes and list applicable failed approaches to avoid. "
-        "Cite IDs verbatim from the supplied feedback and historical memory. If no memory is "
-        "supplied, leave memory_ids and avoid empty. Do not invent performance data.",
-        {"question": question, "feedback": current, "historical_memory": evidence},
-    )
     feedback_ids = {item["id"] for item in current}
     memory_ids = {item["id"] for item in evidence}
-    if not set(result.feedback_ids) <= feedback_ids or not set(result.memory_ids) <= memory_ids:
-        raise ServiceError("The recommendation cited unknown evidence IDs. Try again.")
-    if result.avoid and not result.memory_ids:
-        raise ServiceError("The failed approaches were missing historical citations. Try again.")
+    instruction = (
+        "Recommend a practical verification step. Separate hypotheses from observations. "
+        "Do not invent performance data. Use only supplied id fields, never source or document IDs. "
+        "Use applicable successful outcomes. The avoid array is exclusively for documented "
+        "historical failures and requires their historical_memory id values in memory_ids. "
+        "Without relevant history return empty arrays for both avoid and memory_ids."
+    )
+    data = {"question": question, "feedback": current, "historical_memory": evidence}
+    for attempt in range(2):
+        result = structured(Recommendation, instruction, data)
+        if not set(result.feedback_ids) <= feedback_ids or not set(result.memory_ids) <= memory_ids:
+            problem = "The recommendation cited unknown evidence IDs."
+        elif result.avoid and not result.memory_ids:
+            problem = "The failed approaches were missing historical citations."
+        else:
+            break
+        if attempt:
+            raise ServiceError(problem + " Try again.")
+        instruction += " Correct the previous error. " + problem
     return result.model_dump(), evidence, round(perf_counter() - start, 2)
 
 

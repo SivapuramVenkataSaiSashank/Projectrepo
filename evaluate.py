@@ -2,7 +2,6 @@
 import argparse
 import json
 import os
-import sys
 
 from dotenv import load_dotenv
 
@@ -17,23 +16,21 @@ def main():
                         default=len(SCENARIOS), metavar="N")
     args = parser.parse_args()
     memory = Memory(os.getenv("HINDSIGHT_BANK", "pulsemind-demo"))
+    failures = 0
     for number, (category, text) in enumerate(SCENARIOS[:args.limit], 1):
         question = f"For this new {category} report, what should we investigate first? {text}"
         records = [{"id": f"held-out-{number:02}", "text": text, "category": category}]
-        try:
-            baseline = recommend(question, records)
-            enabled = recommend(question, records, memory)
-        except ServiceError as exc:
-            print(f"Scenario {number} could not be completed. {exc}", file=sys.stderr)
-            return 1
-        print(json.dumps({
-            "scenario": number, "input": text,
-            "memory_off": {"metrics": scenario_metrics(category, *baseline),
-                           "recommendation": baseline[0]},
-            "memory_on": {"metrics": scenario_metrics(category, *enabled),
-                          "recommendation": enabled[0], "evidence": enabled[1]},
-        }, ensure_ascii=True), flush=True)
-    return 0
+        result = {"scenario": number, "input": text}
+        for mode, client in (("memory_off", None), ("memory_on", memory)):
+            try:
+                response = recommend(question, records, client)
+                result[mode] = {"metrics": scenario_metrics(category, *response),
+                                "recommendation": response[0], "evidence": response[1]}
+            except ServiceError as exc:
+                failures += 1
+                result[mode] = {"error": str(exc)}
+        print(json.dumps(result, ensure_ascii=True), flush=True)
+    return int(failures > 0)
 
 
 if __name__ == "__main__":
