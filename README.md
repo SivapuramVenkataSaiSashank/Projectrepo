@@ -20,6 +20,17 @@ Edit `.env` with your Groq API key, Hindsight API base URL, and Hindsight API ke
 
 Use a dedicated deployment, database, and Hindsight credentials per organization. The app is a single-workspace prototype with no user authentication. Keep it on a trusted network, and remove personal or confidential data before sending feedback to providers. Groq receives feedback text during analysis and current feedback plus recalled evidence during recommendations. Hindsight receives selected severe complaints and manager-verified outcomes when you sync.
 
+## Live customer feedback
+
+Keep the dashboard running on localhost:8501. In two additional PowerShell terminals in this folder, run one command per terminal.
+
+```powershell
+.\.venv\Scripts\python.exe -m streamlit run customer.py --server.port 8502 --server.address 127.0.0.1
+.\.venv\Scripts\python.exe live.py
+```
+
+Open http://localhost:8502 for customer input. Overview shows new submissions within a few seconds. The worker analyzes each submission with Groq, recalls Hindsight evidence for complaints, and creates drafts for human approval. It retries provider failures after one minute and periodically syncs pending history and verified outcomes to Hindsight. Run one worker per workspace. Use a separate database and bank for a real pilot. Keep the management dashboard private.
+
 ## Demo
 
 1. Click **Load QuickBite sample** to load 360 labeled synthetic records across five language variants, three releases, and seven historical corrective actions.

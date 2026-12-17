@@ -271,6 +271,12 @@ def actions(rows):
         status = ticket["status"]
         with st.expander(f"{ticket['title']} · {status}"):
             st.write(ticket["action"])
+            if ticket.get("source_id"):
+                st.caption(f"Customer reference {ticket['source_id']} · {ticket['priority']}")
+                st.write(ticket["rationale"])
+                st.write("Hypothesis", ticket["hypothesis"])
+                st.write("Verification", ticket["verification"])
+                render_evidence(ticket["evidence"])
             st.caption(f"{ticket['team']} · {ticket['category']} · {ticket['implementation_date']}")
             st.write(ticket["acceptance_criteria"])
             if status != "Draft":
@@ -367,7 +373,25 @@ def evaluation():
         st.caption("Reference-term checks are automatic proxies. A reviewer should judge whether the recommended action fits the evidence.")
 
 
+@st.fragment(run_every=3)
+def live_inbox():
+    incoming = store.rows("inbox")
+    if not incoming:
+        st.caption("Waiting for customer submissions on the separate feedback form.")
+        return
+    st.subheader("Live customer inbox")
+    st.caption("Refreshes every three seconds. Completed complaints have drafts in Action center.")
+    st.dataframe([{
+        "Reference": item["id"], "Status": item["status"], "Rating": item["rating"],
+        "Feedback": item["text"], "Category": item.get("analysis", {}).get("category", ""),
+        "Details": item.get("error", ""),
+    } for item in sorted(incoming, key=lambda row: row.get("retry", 0), reverse=True)],
+        hide_index=True)
+
+
 page = banner()
+if page == "Overview":
+    live_inbox()
 rows = store.rows("feedback")
 if any(row.get("synthetic") for row in rows):
     st.caption("Workspace contains synthetic QuickBite data.")
